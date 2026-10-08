@@ -1,172 +1,235 @@
-
 "-----------------------------------------------------------------------------------------------------
-" 현재 열려 있는 파일이 어떤 프로젝트 폴더에 있는지 확인하고, 해당 폴더의 전용 태그와 cscope만 로드"
-" 디버깅을 위해 s: 를 빼고 전역 함수로 변경했습니다.
-
-" [주의사항] 최초 실행 시 프로젝트 루트를 찾기 위해 .git 폴더나 cscope.out 파일이 필요합니다.
-" 빈 폴더에서 새로 시작할 때는 터미널에서 'git init' 또는 'cscope -b'를 한 번 실행해 주세요.
+" ~/.gotagscope.vim  (v4)
+" 현재 파일이 속한 git 프로젝트 루트(.git 의 부모 폴더) 를 찾아,
+" 그 루트의 tags / gotags / cscope.out 만 로드한다.
+"
+" [주의] .git 이 없는 폴더에서는 동작하지 않는다. 새 폴더라면 먼저 'git init'.
+"
+" 명령
+"   :MakeTags       태그/cscope 생성 (_test.go 제외)
+"   :MakeTagsTest   태그/cscope 생성 (_test.go 포함)
+"   :TagScopeInfo   현재 루트, tags, cscope 연결 상태 확인
+"
+" 옵션 (vimrc 에서 이 파일을 source 하기 전에 지정)
+"   let g:gotagscope_exclusive = 1  (기본) 프로젝트가 바뀌면 기존 cscope 연결을 모두 끊고 현재 것만 연결
+"   let g:gotagscope_exclusive = 0         아무것도 끊지 않고 현재 프로젝트 DB 를 추가만 함
 "-----------------------------------------------------------------------------------------------------
+
+if !exists('g:gotags_include_tests')
+    let g:gotags_include_tests = 0
+endif
+if !exists('g:gotagscope_exclusive')
+    let g:gotagscope_exclusive = 1
+endif
+let s:cur_root   = get(s:, 'cur_root', '')
+let s:added_tags = get(s:, 'added_tags', [])
+let s:job        = get(s:, 'job', v:null)
 
 " ---------------------------------------------------------
-" 1. 프로젝트 루트를 찾는 가장 확실한 함수
+" 1. 프로젝트 루트 찾기 (.git 기준만)
 " ---------------------------------------------------------
-function! s:GetProjectRoot()
-    let l:curr_dir = expand('%:p:h')
-    
-    " 최우선: cscope.out 파일 자체가 있는 곳을 찾아 거기를 루트로 확정!
-    " (Git이 아니어도 cscope.out만 있으면 작동하게 하는 가장 강력한 방식)
-    let l:cs_file = findfile('cscope.out', l:curr_dir . ';')
-    if !empty(l:cs_file)
-        return fnamemodify(l:cs_file, ':p:h')
+function! s:GetProjectRoot() abort
+    if &buftype !=# '' || empty(expand('%'))
+        return ''
     endif
-    
-    " 차선책: cscope.out이 안 보이면 .git 폴더 기준 탐색
-    let l:git_dir = finddir('.git', l:curr_dir . ';')
+    let l:dir = expand('%:p:h')
+
+    " .git 디렉토리: finddir 결과는 '.../repo/.git' 이므로 :h 를 한 번 더 해서 부모로!
+    let l:git_dir = finddir('.git', l:dir . ';')
     if !empty(l:git_dir)
-        return fnamemodify(l:git_dir, ':p:h')
+        return fnamemodify(l:git_dir, ':p:h:h')
     endif
-    
+    " .git 파일 (git worktree, submodule)
+    let l:git_file = findfile('.git', l:dir . ';')
+    if !empty(l:git_file)
+        return fnamemodify(l:git_file, ':p:h')
+    endif
     return ''
 endfunction
 
 " ---------------------------------------------------------
-" 2. 루트를 기반으로 태그와 Cscope를 세팅하는 함수
+" 2. 루트 기준으로 tags / cscope 연결 (프로젝트가 바뀔 때만)
 " ---------------------------------------------------------
-function! SetupProjectEnv()
-    let l:project_root = s:GetProjectRoot()
-    if empty(l:project_root)
+function! s:Connect(root, force) abort
+    if empty(a:root) || (a:root ==# s:cur_root && !a:force)
         return
     endif
 
-    " [NEW] 3. 일반 ctags 설정 (C/C++ 등을 위한 기본 태그)
-    let l:ctags_path = l:project_root . '/tags'
-    if filereadable(l:ctags_path)
-        if stridx(&tags, l:ctags_path) == -1
-            let &tags = l:ctags_path . "," . &tags
+    " tags: 이전 프로젝트에서 이 스크립트가 넣었던 경로만 빼고 현재 루트 것을 맨 앞에
+    for l:t in s:added_tags
+        let &tags = join(filter(split(&tags, ','), 'v:val !=# l:t'), ',')
+    endfor
+    let s:added_tags = []
+    for l:name in ['gotags', 'tags']
+        let l:p = a:root . '/' . l:name
+        if filereadable(l:p)
+            let &tags = l:p . (empty(&tags) ? '' : ',' . &tags)
+            call add(s:added_tags, l:p)
+        endif
+    endfor
+
+    if has('cscope')
+        if g:gotagscope_exclusive
+            silent! cs kill -1
+        elseif a:force
+            silent! cs reset      " 재생성된 DB 를 다시 읽도록 (다른 연결은 유지)
+        endif
+        let l:cs = a:root . '/cscope.out'
+        if filereadable(l:cs)
+            " 이미 연결된 DB 면 'duplicate' 로 무시됨
+            silent! execute 'cs add ' . fnameescape(l:cs) . ' ' . fnameescape(a:root)
         endif
     endif
-
-    " 4. gotags 설정 (절대 경로 보장)
-    let l:tag_path = l:project_root . '/gotags'
-    if filereadable(l:tag_path)
-        if stridx(&tags, l:tag_path) == -1
-            let &tags = l:tag_path . "," . &tags
-        endif
-    endif
-
-    " 5. cscope 설정 (핵심 수정 사항 ★★★)
-    let l:cs_path = l:project_root . '/cscope.out'
-    if filereadable(l:cs_path)
-        " 기존 연결 무조건 끊기 (경로 꼬임 원천 차단)
-        silent! execute 'cs kill ' . fnameescape(l:cs_path)
-        
-        " [중요] cs add {데이터베이스경로} {기준경로}
-        " 하위 폴더에서 열었을 때 cscope 내부의 상대 경로들이 깨지지 않도록
-        " 두 번째 파라미터로 '프로젝트 루트(기준 경로)'를 명시적으로 던져줍니다.
-        silent! execute 'cs add ' . fnameescape(l:cs_path) . ' ' . fnameescape(l:project_root)
-    endif
+    let s:cur_root = a:root
 endfunction
 
-" ---------------------------------------------------------
-" 6. 자동 실행 및 매핑
-" ---------------------------------------------------------
+function! SetupProjectEnv() abort
+    " vim-go 가 gopls 진단(publishDiagnostics)을 처리하며 다른 파일을 bufload() 할 때도
+    " BufEnter 가 발생한다. 이때는 화면에 보이지 않는 임시 'autocmd' 창이므로 무시.
+    if exists('*win_gettype') && win_gettype() ==# 'autocmd'
+        return
+    endif
+    " 버퍼별로 루트를 한 번만 계산해 캐시 (CursorHold 에서 자주 불려도 가볍게)
+    if !exists('b:gotagscope_root')
+        let b:gotagscope_root = s:GetProjectRoot()
+    endif
+    call s:Connect(b:gotagscope_root, 0)
+endfunction
+
 augroup project_env_auto
     autocmd!
     autocmd BufEnter * call SetupProjectEnv()
+    " vim-go/coc(gopls) 등이 다른 프로젝트 파일(예: chf)에 잠깐 들어갔다가
+    " autocmd 없이 조용히 돌아오는 경우가 있다. 이때 BufEnter 가 안 생기므로
+    " 커서가 멈출 때(updatetime=250ms) 현재 버퍼 기준으로 다시 맞춘다.
+    " 루트가 같으면 s:Connect 가 즉시 return 하므로 비용은 거의 없다.
+    autocmd CursorHold,FocusGained * call SetupProjectEnv()
 augroup END
 
-nnoremap <leader>l <C-]>
-nnoremap <leader>h <C-T>
-
-
-
 " ---------------------------------------------------------
-" 7. 커스텀 태그 업데이트 자동화 (make_gotags.sh 연동 또는 내장 디폴트)
+" 3. 태그 생성 명령 조립
+"    :! 를 쓰지 않는다 → '!', '%', '#' 가 Vim 에 의해 치환되는 문제 원천 차단
 " ---------------------------------------------------------
-
-" [NEW] 내장 디폴트 태그 생성 함수 (make_gotags.sh가 없을 때 실행됨)
-function! s:GenerateTagsDefault(root, include_tests)
-    let l:cmd = 'cd ' . shellescape(a:root) . ' && '
-    
-    if a:include_tests
-        " _test.go 포함 로직
-        let l:cmd .= "find . -type f -name '*.go' | gotags -f gotags -L - && "
-        let l:cmd .= "find . -type f \\( -name '*.go' -o -name '*.c' -o -name '*.h' \\) > cscope.files && "
-        let l:cmd .= "ctags -R --exclude=.git --exclude=vendor . && "
-    else
-        " _test.go 제외 로직
-        let l:cmd .= "find . -type f -name '*.go' ! -name '*_test.go' | gotags -f gotags -L - && "
-        let l:cmd .= "find . -type f \\( \\( -name '*.go' ! -name '*_test.go' \\) -o -name '*.c' -o -name '*.h' \\) > cscope.files && "
-        let l:cmd .= "ctags -R --exclude=.git --exclude=vendor --exclude='*_test.go' . && "
-    endif
-    
-    " 마지막으로 cscope 데이터베이스 생성
-    " [수정됨] 화면 겹침 방지를 위해 모든 출력을 /dev/null로 버림"
-    let l:cmd .= "cscope -bvq > /dev/null 2>&1"
-    
-    " 백그라운드에서 조용히 실행
-    execute 'silent !' . l:cmd
+function! s:CtagsBin() abort
+    " macOS 기본 /usr/bin/ctags(BSD)는 -R 미지원 → Homebrew universal-ctags 우선
+    for l:b in ['/opt/homebrew/bin/ctags', '/usr/local/bin/ctags']
+        if executable(l:b)
+            return l:b
+        endif
+    endfor
+    return 'ctags'
 endfunction
 
-function! UpdateProjectTags(include_tests, is_auto)
+function! s:BuildCmd(root, include_tests) abort
+    if filereadable(a:root . '/make_gotags.sh')
+        return './make_gotags.sh' . (a:include_tests ? ' -t' : '')
+    endif
+
+    let l:prune = "\\( -path ./.git -o -path ./vendor -o -path ./node_modules \\) -prune -o "
+    let l:notest = a:include_tests ? '' : " ! -name '*_test.go'"
+    let l:steps = []
+
+    " (a) gotags (설치되어 있을 때만)
+    if executable('gotags')
+        call add(l:steps, 'find . ' . l:prune . "-type f -name '*.go'" . l:notest
+                    \ . ' -print | gotags -f gotags -L -')
+    endif
+    " (b) universal ctags
+    call add(l:steps, shellescape(s:CtagsBin()) . ' -R --exclude=.git --exclude=vendor --exclude=node_modules'
+                \ . (a:include_tests ? '' : " --exclude='*_test.go'") . ' .')
+    " (c) cscope
+    call add(l:steps, 'find . ' . l:prune . "-type f \\( \\( -name '*.go'" . l:notest
+                \ . " \\) -o -name '*.c' -o -name '*.h' -o -name '*.cpp' \\) -print > cscope.files"
+                \ . ' && cscope -bq -i cscope.files')
+    " 각 단계는 독립 실행 (하나가 실패해도 나머지는 진행), 실패 시 단계 번호를 stderr 로
+    let l:out = []
+    let l:i = 1
+    for l:s in l:steps
+        call add(l:out, '{ ' . l:s . ' ; } || { echo "step ' . l:i . ' failed: ' . escape(l:s, '"\$`') . '" >&2; rc=1; }')
+        let l:i += 1
+    endfor
+    return 'rc=0; ' . join(l:out, '; ') . '; exit $rc'
+endfunction
+
+" ---------------------------------------------------------
+" 4. 실행 (Vim8+ 는 비동기 job, 아니면 동기 system())
+" ---------------------------------------------------------
+function! s:Done(root, include_tests, is_auto, mode, rc, errlines) abort
+    call s:Connect(a:root, 1)      " 새 DB 로 강제 재연결
+    if a:rc != 0
+        echohl ErrorMsg
+        echom '[MakeTags] 일부 실패 (' . a:root . ')'
+        for l:e in a:errlines
+            if !empty(l:e) | echom '  ' . l:e | endif
+        endfor
+        echohl None
+    elseif !a:is_auto
+        echo 'Tags updated (' . (a:include_tests ? 'including' : 'excluding') . ' _test.go) '
+                    \ . a:mode . ' @ ' . a:root . ' & cscope reset successful!'
+    endif
+endfunction
+
+function! UpdateProjectTags(include_tests, is_auto) abort
     let l:root = s:GetProjectRoot()
     if empty(l:root)
+        if !a:is_auto
+            echohl WarningMsg | echo '[MakeTags] .git 을 찾지 못했습니다. (git 프로젝트가 아니면 먼저 git init)' | echohl None
+        endif
         return
     endif
+    let l:mode = filereadable(l:root . '/make_gotags.sh') ? '(Custom Script)' : '(Built-in Default)'
+    let l:cmd = s:BuildCmd(l:root, a:include_tests)
 
-    let l:custom_script = l:root . '/make_gotags.sh'
-    let l:run_mode = ""
-    
-    " (1) 커스텀 스크립트가 있으면 그것을 실행, 없으면 내장 디폴트 로직 실행
-    if filereadable(l:custom_script)
-        let l:opt = a:include_tests ? " -t" : ""
-        " [수정됨] 커스텀 스크립트 실행 시에도 모든 출력을 /dev/null로 버림
-        execute 'silent !cd ' . shellescape(l:root) . ' && ./make_gotags.sh' . l:opt . ' > /dev/null 2>&1'
-        let l:run_mode = "(Custom Script)"
-    else
-        call s:GenerateTagsDefault(l:root, a:include_tests)
-        let l:run_mode = "(Built-in Default)"
-    endif
-
-    " (2) 완료 후 기존 SetupProjectEnv()를 재호출하여 cscope.out과 tags 리셋/재연결
-    call SetupProjectEnv()
-
-    " [핵심 수정] 자동 저장(is_auto)이든 수동이든 쉘 실행 후에는 무조건 화면을 다시 그림!
-    redraw!
-    
-    " (3) 수동 실행 시에만 완료 메시지 출력 (어떤 방식으로 실행되었는지도 표시)
-    if !a:is_auto
-        if a:include_tests
-            echo "Tags updated (including _test.go) " . l:run_mode . " & cscope reset successful!"
-        else
-            echo "Tags updated (excluding _test.go) " . l:run_mode . " & cscope reset successful!"
+    if exists('*job_start')
+        " 저장할 때마다 화면이 멈추지 않도록 비동기 실행. 이전 작업이 돌고 있으면 중단.
+        if s:job isnot v:null && job_status(s:job) ==# 'run'
+            call job_stop(s:job)
         endif
+        let l:ctx = {'root': l:root, 'tests': a:include_tests, 'auto': a:is_auto, 'mode': l:mode, 'err': []}
+        function! l:ctx.on_err(ch, msg) dict
+            call add(self.err, a:msg)
+        endfunction
+        function! l:ctx.on_exit(job, rc) dict
+            call s:Done(self.root, self.tests, self.auto, self.mode, a:rc, self.err)
+        endfunction
+        let s:job = job_start(['/bin/sh', '-c', l:cmd], {
+                    \ 'cwd': l:root, 'out_io': 'null',
+                    \ 'err_cb': l:ctx.on_err, 'exit_cb': l:ctx.on_exit})
+        if !a:is_auto
+            echo '[MakeTags] 생성 중... ' . l:root
+        endif
+    else
+        let l:err = systemlist('cd ' . shellescape(l:root) . ' && /bin/sh -c ' . shellescape(l:cmd) . ' 2>&1 >/dev/null')
+        call s:Done(l:root, a:include_tests, a:is_auto, l:mode, v:shell_error, l:err)
     endif
 endfunction
 
-" =========================================================
-" [상태 저장 변수] 현재 테스트 파일 포함 여부를 기억 (기본값: 0)
-" =========================================================
-if !exists('g:gotags_include_tests')
-    let g:gotags_include_tests = 0
-endif
-
-" 상태를 업데이트하고 갱신을 트리거하는 래퍼 함수
-function! TriggerMakeTags(include_tests)
-    " 사용자가 선택한 모드를 전역 변수에 저장
+function! TriggerMakeTags(include_tests) abort
     let g:gotags_include_tests = a:include_tests
     call UpdateProjectTags(a:include_tests, 0)
 endfunction
 
-" 수동 실행용 커스텀 명령어 (메시지 O, 상태 변경)
-command! MakeTags call TriggerMakeTags(0)
+function! s:Info() abort
+    echo 'root  : ' . s:GetProjectRoot()
+    echo 'tags  : ' . &tags
+    cs show
+endfunction
+
+command! MakeTags     call TriggerMakeTags(0)
 command! MakeTagsTest call TriggerMakeTags(1)
+command! TagScopeInfo call s:Info()
+
+nnoremap <leader>l <C-]>
+nnoremap <leader>h <C-T>
 
 " ---------------------------------------------------------
-" 8. 파일 저장 시 자동 갱신 (기억된 상태 유지, 메시지 X)
+" 5. 저장 시 자동 갱신 — 이미 태그를 만든 프로젝트에서만
+"    (아무 프로젝트에서나 저장했다고 태그 파일이 생기지 않도록)
 " ---------------------------------------------------------
 augroup AutoUpdateTagsOnSave
     autocmd!
-    " 저장할 때 무조건 0을 넘기는 게 아니라, 저장되어 있는 g:gotags_include_tests 값을 넘김
-    autocmd BufWritePost *.go,*.c,*.h call UpdateProjectTags(g:gotags_include_tests, 1)
+    autocmd BufWritePost *.go,*.c,*.h
+                \ if filereadable(s:GetProjectRoot() . '/cscope.out') |
+                \   call UpdateProjectTags(g:gotags_include_tests, 1) |
+                \ endif
 augroup END
