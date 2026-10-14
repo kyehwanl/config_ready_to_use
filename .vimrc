@@ -1445,3 +1445,10 @@ if has('persistent_undo')
     set undolevels=1000     " 최대 undo 기록 횟수
     set undoreload=10000    " 버퍼 리로드 시 저장할 최대 라인 수
 endif
+
+
+" 5. Toggle mouse screoll mapping with 'm'
+nnoremap <silent> <leader>m :let &mouse = (&mouse ==# '' ? 'n' : '')<CR>:set mouse?<CR>
+
+
+
