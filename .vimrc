@@ -578,19 +578,29 @@ command! SmallerFont call SmallerFont()
     Bundle 'easymotion/vim-easymotion'  
     Bundle 'tpope/vim-fugitive'
     Bundle 'ctrlpvim/ctrlp.vim' 
-    Bundle 'airblade/vim-gitgutter'
-
-    Bundle 'klen/python-mode'
-    Bundle 'python.vim'
-    Bundle 'python_match.vim'
-    Bundle 'pythoncomplete'
-
-    Bundle 'fatih/vim-go'
     Bundle 'vim-airline/vim-airline' 
-    Bundle 'preservim/tagbar'
     "Bundle 'nathanaelkane/vim-indent-guides' and then BundleInstall --> not my favor
-    " coc.nvim 설치 (release 브랜치 사용)
-    Bundle 'neoclide/coc.nvim', {'branch': 'release'}
+
+    " 개발용 플러그인: 개발 기기(go 또는 node가 있는 기기)에서만 로드
+    " 직접 정하려면 ~/.vimrc.bundles.local 에 let g:vim_dev = 1 (또는 0)
+    if !exists('g:vim_dev')
+        let g:vim_dev = executable('go') || isdirectory('/usr/local/go')
+                    \ || executable('node') || isdirectory(expand('~/.nvm/versions/node'))
+    endif
+    if g:vim_dev
+        Bundle 'airblade/vim-gitgutter'
+        Bundle 'klen/python-mode'
+        Bundle 'python.vim'
+        Bundle 'python_match.vim'
+        Bundle 'pythoncomplete'
+        Bundle 'fatih/vim-go'
+        Bundle 'preservim/tagbar'
+        " coc.nvim (release 브랜치): node가 있는 기기에서만 로드
+        " (nvm으로 설치한 node는 vifm 등에서 PATH에 없을 수 있어 폴더도 확인)
+        if executable('node') || isdirectory(expand('~/.nvm/versions/node'))
+            Bundle 'neoclide/coc.nvim', {'branch': 'release'}
+        endif
+    endif
 
 " }
 
