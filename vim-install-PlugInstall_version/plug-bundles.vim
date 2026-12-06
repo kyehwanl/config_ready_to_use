@@ -43,6 +43,13 @@ Plug 'lifepillar/vim-solarized8'
 
 " ---- 개발용 (개발 기기에서만) ----
 if g:vim_dev
+    " Go 도구(gopls, gotags 등)는 $GOBIN 또는 $GOPATH/bin 에 설치된다. 셸 PATH 에 없어도 vim 이 찾게 한다
+    " (.gotagscope.vim 의 executable('gotags'), vim-go, coc-go 등).
+    for s:d in [$GOBIN, $GOPATH . '/bin', expand('~/go/bin'), '/usr/local/go/bin']
+        if isdirectory(s:d) && index(split($PATH, ':'), s:d) < 0
+            let $PATH .= ':' . s:d
+        endif
+    endfor
     Plug 'airblade/vim-gitgutter'
     Plug 'klen/python-mode', {'for': 'python'}
     Plug 'vim-scripts/python.vim', {'for': 'python'}
@@ -55,6 +62,7 @@ if g:vim_dev
     if executable('node') || isdirectory(expand('~/.nvm/versions/node'))
         Plug 'neoclide/coc.nvim', {'branch': 'release'}
         " 이 맥북에서 :CocInstall 로 설치해 둔 확장. vim 을 열면 없는 것만 자동 설치한다(npm 필요).
+        " coc.nvim 현재 빌드는 Node 20 이상이 필요하다(Node 18 은 시작 직후 죽음). install-vim-env.sh 가 맞춰 둔다.
         " coc-clangd 는 clangd 바이너리가 따로 필요하다(없으면 C/C++ 파일을 열 때 coc 가 설치를 묻는다).
         let g:coc_global_extensions = ['coc-go', 'coc-json', 'coc-clangd']
     elseif executable('go')

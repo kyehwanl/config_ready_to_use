@@ -1,5 +1,11 @@
 #!/bin/bash
 
+# go install 한 도구(gotags)가 PATH 에 없을 때를 대비해 Go 의 bin 폴더를 PATH 에 추가한다.
+for d in "${GOBIN:-}" "${GOPATH%%:*}/bin" "$HOME/go/bin" /usr/local/go/bin; do
+  case ":$PATH:" in *":$d:"*) ;; *) [ -d "$d" ] && PATH="$PATH:$d" ;; esac
+done
+export PATH
+
 # 기본값: 테스트 파일 제외
 INCLUDE_TESTS=false
 
