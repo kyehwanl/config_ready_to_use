@@ -87,7 +87,7 @@ bash /root/config_ready_to_use/vim-install-PlugInstall_version/install-vim-env.s
 
 ## 태그 파일과 `.gotagscope.vim`, `make_gotags.sh`
 - `.gotagscope.vim`은 프로젝트 루트가 아니라 **`~/.gotagscope.vim`**에 있어야 한다. `.vimrc`가 그 경로를 `source`한다. 스크립트가 레포 루트의 파일을 `~/`에 복사한다.
-- 이 파일은 열린 파일에서 위로 올라가며 `.git`이 있는 폴더를 프로젝트 루트로 찾고, 그 루트의 `tags`/`gotags`/`cscope.out`만 연결한다. 그래서 프로젝트마다 둘 필요가 없다. `.git`이 없는 폴더에서는 동작하지 않는다(먼저 `git init`).
+- 이 파일은 열린 파일에서 위로 올라가며 `.git`이 있는 폴더를 프로젝트 루트로 찾고, 그 루트의 `tags`/`gotags`/`cscope.out`만 연결한다. 그래서 프로젝트마다 둘 필요가 없다. `.git`이 없는 폴더에서는 동작하지 않는다(먼저 `git init`). 시험용 폴더에서 `git init` 없이 vim을 열면 `no cscope connections`가 나오고, `git init` 후에는 `:cs show`에 `cscope.out`이 연결됐다 **[확인됨]**. macOS에서 만든 tar를 풀면 `._*.go` 파일이 생겨 `make_gotags.sh`가 `illegal character NUL` 파싱 오류를 내므로 `find . -name '._*' -delete`로 지운다(스크립트 오류가 아님).
 - `make_gotags.sh`는 선택 사항이다. `:MakeTags`는 프로젝트 루트에 `make_gotags.sh`가 있으면 그것을 쓰고(`(Custom Script)`), 없으면 내장 명령(gotags, ctags, cscope)을 쓴다(`(Built-in Default)`). 스크립트가 `~/.local/bin/make_gotags.sh`에 설치하므로 어느 프로젝트 루트에서든 `make_gotags.sh`로 실행할 수 있다(`$PWD`를 쓴다). 프로젝트 루트에 복사해 두면 `:MakeTags`가 그 복사본을 우선 쓴다.
 - `gotags`, `gopls` 등은 `$GOPATH/bin`에 설치된다(컨테이너는 `/root/go/bin`). 셸 PATH에 없을 수 있으므로 vim 안에서는 `plug-bundles.vim`이 PATH를 보강하고, `make_gotags.sh`도 스스로 보강한다. 셸에서 직접 쓰려면 스크립트가 끝에 알려 주는 `export PATH=...`를 실행한다.
 - 레포 루트의 `make_gotags.sh`, `.gotagscope.vim`, `.gopls.vim`이 원본이다. 이 폴더에 복사본을 두지 않는다(이 맥과 컨테이너가 어긋나는 것을 막기 위해).
@@ -118,7 +118,7 @@ bash /root/config_ready_to_use/vim-install-PlugInstall_version/install-vim-env.s
 | 6 | `ca69f6c` go 지원 + 스크립트 이름 변경 | go가 있을 때 node/npm/cscope 설치, Go 도구 6개 `go install`, coc 확장 지정, 이름 `install-vim-env.sh`. 4차 시험(go 있는 컨테이너): Go 도구 6개 설치됨(`/root/go/bin`), cscope 설치됨, `coc.nvim` 설치됨 **[확인됨]**. 그러나 ① apt의 node 18로 coc가 시작 직후 죽음(`client coc abnormal exit with: 1`) ② `gotags`가 PATH에 없어 `make_gotags.sh`가 `gotags: command not found` **[확인됨]** |
 | 7 | node 20 이상, Go bin PATH 보강, `make_gotags.sh` 설치 | 사용자가 컨테이너에 node 22를 수동 설치하고 vim을 열자 coc 확장 3개(coc-go, coc-json, coc-clangd)가 자동 설치됨(화면 확인), `make_gotags.sh`가 gotags/tags/cscope.*를 정상 생성 **[확인됨]**. 스크립트 재실행은 시험 대기 **[미확인]** |
 | 8 | 이 변경 | Go 도구를 vim-go 전체 목록 15개로 확대(`]]`/`[[`가 쓰는 `motion` 누락), `.bashrc`/`.bash_aliases`/`.go` 설치 추가(같으면 건너뜀, macOS는 기본 건너뜀) | 컨테이너 임시 HOME에서 세 파일이 오류 없이 로드됨 **[확인됨]**. 스크립트 전체 시험 대기 **[미확인]** |
-| 9 | `install-go.sh` 추가, 끝에서 새 bash 전환 | 컨테이너 2단계 시험: 스크립트 실행으로 node v22.23.5, `~/go/bin` 15개, go1.27.4(수동 설치) 확인 **[확인됨]**. 수동 명령의 `curl: (23) Failure writing output`은 `head -1`이 파이프를 먼저 닫아서 난 메시지(오류 아님)라 `install-go.sh`는 `sed -n 1p`를 쓴다. `exec bash` 전환과 `install-go.sh` 실행은 시험 대기 **[미확인]** |
+| 9 | `install-go.sh` 추가, 끝에서 새 bash 전환 | 컨테이너 2단계 시험: 스크립트 실행으로 node v22.23.5, `~/go/bin` 15개, go1.27.4(수동 설치) 확인 **[확인됨]**. 수동 명령의 `curl: (23) Failure writing output`은 `head -1`이 파이프를 먼저 닫아서 난 메시지(오류 아님)라 `install-go.sh`는 `sed -n 1p`를 쓴다. 새 컨테이너에서 `exec bash` 전환 후 프롬프트가 `[1]`부터 시작하고 `make_gotags.sh`가 PATH에서 바로 실행됨 **[확인됨]**. 외부 의존성 없는 시험 프로젝트에서 coc 정의 점프와 cscope 연결이 동작함 **[사용자 확인]** (kptr에서는 사설 모듈 때문일 수 있으나 원인 미확정 **[미확인]**). `install-go.sh` 단독 실행 시험은 **[미확인]** |
 
 ### 문제와 원인
 | 증상 | 원인 | 조치 |
