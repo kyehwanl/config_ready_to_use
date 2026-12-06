@@ -11,6 +11,7 @@
 | 파일 | 설치 위치 | 내용 |
 |---|---|---|
 | `install-vim-env.sh` | - | 설치 스크립트 (Ubuntu/Debian, macOS). 이전 이름은 `install-vim-plug.sh` |
+| `install-go.sh` | - | Linux에 공식 Go(go.dev tar.gz)를 설치하고 `install-vim-env.sh`를 이어서 실행 (amd64/arm64 자동 구분). `--no-vim-env`로 Go만 설치, `GO_VERSION=1.27.4`로 버전 지정 |
 | `plug-bundles.vim` | `~/.vim/plug-bundles.vim` | vim-plug 자동 설치 + 플러그인 목록 |
 | `dotvim/` | `~/.vim/` | 플러그인 관리자 없이 직접 넣은 파일(NERD_tree와 `nerdtree_plugin/` 메뉴 확장, taglist, srcexpl, trinity, surround, DoxygenToolkit, snipMate, solarized 색상, 스니펫) |
 | (레포 루트) `.gopls.vim`, `.gotagscope.vim` | `~/` | `.vimrc`가 있으면 `source`하는 Go/coc 단축키, 태그·cscope 자동 로드 설정 |
@@ -73,7 +74,7 @@ bash /root/config_ready_to_use/vim-install-PlugInstall_version/install-vim-env.s
 3. **vim 플러그인** — `vim-go`, `python-mode` 등 개발용 플러그인과 `coc.nvim`을 설치한다(`plug-bundles.vim`).
 4. **coc 확장** — `coc-go`, `coc-json`, `coc-clangd`(이 맥북에 `:CocInstall`로 설치한 세 개)는 `g:coc_global_extensions`에 지정돼 있어서, vim을 열면 없는 것만 coc가 자동으로 설치한다(npm 필요). `coc-clangd`는 clangd 바이너리가 따로 필요하다.
 
-나중에 go를 설치했다면: 스크립트를 다시 실행한다(여러 번 실행해도 된다). 또는 vim만 열어도 `go`가 감지되어 개발용 플러그인이 자동 설치된다. 이때 node와 Go 도구는 스크립트가 설치하므로, 없으면 vim을 열 때 안내 메시지가 나온다.
+나중에 go를 설치했다면: `bash install-go.sh` 한 번이면 Go 설치부터 이 단계까지 이어서 한다(Linux). 직접 설치했다면 `install-vim-env.sh`를 다시 실행한다(여러 번 실행해도 된다). 또는 vim만 열어도 `go`가 감지되어 개발용 플러그인이 자동 설치된다. 이때 node와 Go 도구는 스크립트가 설치하므로, 없으면 vim을 열 때 안내 메시지가 나온다.
 - 이 맥북의 `GOPATH`는 `~/src/gopath`이고 컨테이너는 기본값 `~/go`다. 도구 위치만 다르고 vim-go가 `go env`로 찾는다.
 - 이 단계의 `go install`, `apt-get`/`brew` 설치, coc 확장 자동 설치는 네트워크가 필요하다.
 
@@ -82,6 +83,7 @@ bash /root/config_ready_to_use/vim-install-PlugInstall_version/install-vim-env.s
 - 레포 루트의 파일과 `~/`의 파일이 **같으면 건드리지 않고**(`이미 같음(건너뜀)`), 다르면 `~/.vim-plug-install-backup/<시각>/`에 백업한 뒤 덮어쓴다. `--dry-run`이 파일별로 "이미 같음 / 다름 / 새로 설치"를 보여 준다.
 - macOS에서는 기존 셸 설정을 덮어쓰지 않도록 기본으로 건너뛴다. 허용하려면 `INSTALL_SHELL=1`, 모든 OS에서 건너뛰려면 `NO_SHELL=1`.
 - 컨테이너의 임시 HOME에서 세 파일을 로드해 오류가 없고 alias와 `PROMPT_COMMAND`가 적용되며 `.go`의 PATH가 추가되는 것을 확인했다 **[확인됨]**. ble.sh, kubectl 등 없는 도구의 줄은 가드되어 있다. 새 셸에서 적용하려면 `exec bash`.
+- 셸 파일을 설치했고 터미널에서 직접 실행했다면, 스크립트 끝에서 `exec bash`로 새 bash를 열어 바로 적용한다(프롬프트 `[1]`부터). 나오려면 `exit`. dry-run, `NO_SHELL=1`, `NO_EXEC=1`, 파이프 실행, macOS 기본값에서는 전환하지 않는다. 스크립트는 부모 셸의 환경을 바꿀 수 없어서 새 셸을 한 겹 더 여는 방식이다.
 
 ## 태그 파일과 `.gotagscope.vim`, `make_gotags.sh`
 - `.gotagscope.vim`은 프로젝트 루트가 아니라 **`~/.gotagscope.vim`**에 있어야 한다. `.vimrc`가 그 경로를 `source`한다. 스크립트가 레포 루트의 파일을 `~/`에 복사한다.
@@ -116,6 +118,7 @@ bash /root/config_ready_to_use/vim-install-PlugInstall_version/install-vim-env.s
 | 6 | `ca69f6c` go 지원 + 스크립트 이름 변경 | go가 있을 때 node/npm/cscope 설치, Go 도구 6개 `go install`, coc 확장 지정, 이름 `install-vim-env.sh`. 4차 시험(go 있는 컨테이너): Go 도구 6개 설치됨(`/root/go/bin`), cscope 설치됨, `coc.nvim` 설치됨 **[확인됨]**. 그러나 ① apt의 node 18로 coc가 시작 직후 죽음(`client coc abnormal exit with: 1`) ② `gotags`가 PATH에 없어 `make_gotags.sh`가 `gotags: command not found` **[확인됨]** |
 | 7 | node 20 이상, Go bin PATH 보강, `make_gotags.sh` 설치 | 사용자가 컨테이너에 node 22를 수동 설치하고 vim을 열자 coc 확장 3개(coc-go, coc-json, coc-clangd)가 자동 설치됨(화면 확인), `make_gotags.sh`가 gotags/tags/cscope.*를 정상 생성 **[확인됨]**. 스크립트 재실행은 시험 대기 **[미확인]** |
 | 8 | 이 변경 | Go 도구를 vim-go 전체 목록 15개로 확대(`]]`/`[[`가 쓰는 `motion` 누락), `.bashrc`/`.bash_aliases`/`.go` 설치 추가(같으면 건너뜀, macOS는 기본 건너뜀) | 컨테이너 임시 HOME에서 세 파일이 오류 없이 로드됨 **[확인됨]**. 스크립트 전체 시험 대기 **[미확인]** |
+| 9 | `install-go.sh` 추가, 끝에서 새 bash 전환 | 컨테이너 2단계 시험: 스크립트 실행으로 node v22.23.5, `~/go/bin` 15개, go1.27.4(수동 설치) 확인 **[확인됨]**. 수동 명령의 `curl: (23) Failure writing output`은 `head -1`이 파이프를 먼저 닫아서 난 메시지(오류 아님)라 `install-go.sh`는 `sed -n 1p`를 쓴다. `exec bash` 전환과 `install-go.sh` 실행은 시험 대기 **[미확인]** |
 
 ### 문제와 원인
 | 증상 | 원인 | 조치 |

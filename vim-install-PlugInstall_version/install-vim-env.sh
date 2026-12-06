@@ -402,3 +402,12 @@ fi
 
 [ -d "$BACKUP" ] && echo "백업: $BACKUP"
 echo "완료. vim 안에서 :PlugStatus 로 상태를 확인할 수 있습니다."
+
+# 설치한 .bashrc/.bash_aliases/.go 를 바로 쓰도록 새 bash 로 전환한다(프롬프트가 [1] 부터 시작).
+# 스크립트는 부모 셸의 설정을 바꿀 수 없으므로, 부모 셸 위에 새 셸을 하나 더 연다. 나오려면 exit (그러면 이전 셸로 돌아간다).
+# 터미널에서 직접 실행했고, 이번에 셸 파일을 설치했고(NO_SHELL/macOS 기본 제외), dry-run 이 아닐 때만 한다. NO_EXEC=1 이면 하지 않는다.
+if [ "$DRYRUN" != 1 ] && [ -z "${NO_SHELL:-}" ] && [ -z "${NO_EXEC:-}" ] \
+   && { [ "$OS" != Darwin ] || [ -n "${INSTALL_SHELL:-}" ]; } && [ -t 0 ] && [ -t 1 ]; then
+  echo "새 bash 로 전환합니다. (.bashrc 적용, 나오려면 exit)"
+  exec bash
+fi
