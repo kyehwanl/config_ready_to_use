@@ -1,17 +1,24 @@
 #!/usr/bin/env bash
-# vim 을 vim-plug 방식으로 설치한다 (Linux 우선, macOS 포함).
+# vim 을 vim-plug 방식으로 설치한다 (Ubuntu/Debian, macOS).
 #
 # 하는 일
+#   0) vim, git, curl, ctags(Universal/Exuberant) 중 없는 것을 설치한다.
+#      Ubuntu/Debian: apt-get (패키지 목록이 비어 있으면 apt-get update 먼저. root 가 아니면 sudo)
+#      macOS: Homebrew (brew 가 없으면 README-for-MacOS 2절을 안내만 하고 설치하지 않는다)
 #   1) 레포의 .vimrc 에서 Vundle 부분만 "source ~/.vim/plug-bundles.vim" 으로 바꾼 ~/.vimrc 를 만든다.
 #      (.vimrc 의 나머지 설정은 그대로. 레포의 .vimrc 자체는 바꾸지 않는다.)
 #   2) plug-bundles.vim 과 dotvim/ (직접 넣은 플러그인·색상·스니펫) 을 ~/.vim/ 에 복사한다.
-#   3) vim-plug 를 받고 플러그인을 설치한다 (vim -es +PlugInstall).
+#   3) ~/.gopls.vim, ~/.gotagscope.vim 을 ~/ 에 복사한다 (.vimrc 가 있으면 source 한다).
+#   4) vim-plug 를 받고 플러그인을 설치한다 (vim -es +PlugInstall).
 #   덮어쓰는 파일은 ~/.vim-plug-install-backup/<시각>/ 에 백업한다. 여러 번 실행해도 된다.
 #
 # 사용법
 #   bash install-vim-plug.sh            설치
 #   bash install-vim-plug.sh --dry-run  ~/.vimrc 를 만들 내용과 원본 .vimrc 의 차이만 보여 줌 (아무것도 바꾸지 않음)
+#   bash install-vim-plug.sh --no-install  vim/git/curl/ctags 설치 단계를 건너뜀
 #   VIM_DEV=1 bash install-vim-plug.sh  개발용 플러그인 설치 여부를 직접 지정(1/0) → ~/.vimrc.bundles.local 에 기록
+#   NO_CTAGS=1 bash install-vim-plug.sh ctags 설치 확인을 건너뜀
+# (macOS 기본 bash 3.2 에서도 동작하도록 배열 등 bash 4 문법은 쓰지 않는다.)
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -20,10 +27,111 @@ SRC_VIMRC="$REPO/.vimrc"
 ts=$(date +%Y%m%d-%H%M%S)
 BACKUP="$HOME/.vim-plug-install-backup/$ts"
 DRYRUN=0
-[ "${1:-}" = "--dry-run" ] && DRYRUN=1
+NO_INSTALL=0
+for a in "$@"; do
+  case "$a" in
+    --dry-run)    DRYRUN=1 ;;
+    --no-install) NO_INSTALL=1 ;;
+    *) echo "알 수 없는 옵션: $a" >&2; exit 1 ;;
+  esac
+done
+
+OS=$(uname -s)   # Linux | Darwin
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+run() {  # dry-run 이면 명령만 출력한다
+  if [ "$DRYRUN" = 1 ]; then echo "[dry-run] $*"; else "$@"; fi
+}
+
+# macOS 의 /usr/bin/git 은 Xcode Command Line Tools 가 없으면 설치 창만 띄우는 껍데기라서 따로 확인한다.
+git_ok() {
+  have git || return 1
+  if [ "$OS" = Darwin ] && [ "$(command -v git)" = /usr/bin/git ]; then
+    xcode-select -p >/dev/null 2>&1
+  fi
+}
+
+# taglist, tagbar 는 Universal 또는 Exuberant ctags 가 필요하다. macOS 의 /usr/bin/ctags 는 BSD ctags 라서 안 된다.
+ctags_ok() {
+  have ctags && ctags --version 2>&1 | grep -qE 'Universal Ctags|Exuberant Ctags'
+}
+
+# ---- 0) 없는 것 설치 (vim git curl ctags) ----
+missing=""   # 패키지가 아니라 명령 이름 (공백으로 구분)
+have vim || missing="$missing vim"
+git_ok   || missing="$missing git"
+have curl || missing="$missing curl"
+if [ -z "${NO_CTAGS:-}" ]; then
+  ctags_ok || missing="$missing ctags"
+fi
+
+install_missing() {
+  if [ -z "$missing" ]; then return 0; fi
+  echo "설치가 필요한 것:$missing"
+  if [ "$NO_INSTALL" = 1 ]; then echo "--no-install: 설치하지 않습니다."; return 0; fi
+  case "$OS" in
+    Darwin)
+      if ! have brew; then
+        for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+          if [ -x "$b" ]; then eval "$("$b" shellenv)"; break; fi
+        done
+      fi
+      if ! have brew; then
+        echo "Homebrew 가 없습니다. 레포의 README-for-MacOS 2절(또는 https://brew.sh)을 보고 설치한 뒤 다시 실행하세요. (필요:$missing)" >&2
+        return 1
+      fi
+      pkgs=""
+      for c in $missing; do
+        if [ "$c" = ctags ]; then pkgs="$pkgs universal-ctags"; else pkgs="$pkgs $c"; fi
+      done
+      run brew install $pkgs
+      ;;
+    Linux)
+      if ! have apt-get; then
+        echo "apt-get 이 없어 자동 설치를 하지 않습니다(Ubuntu/Debian 만 지원). 직접 설치하세요:$missing" >&2
+        return 1
+      fi
+      SUDO=""
+      if [ "$(id -u)" -ne 0 ]; then
+        if ! have sudo; then
+          echo "root 가 아니고 sudo 도 없습니다. root 로 실행하세요: apt-get update && apt-get install -y$missing" >&2
+          return 1
+        fi
+        SUDO="sudo"
+      fi
+      export DEBIAN_FRONTEND=noninteractive
+      # 패키지 목록이 비어 있으면(예: docker ubuntu 이미지) apt-get update 를 먼저 한다.
+      need_update=0
+      for c in $missing; do
+        p=$c
+        if [ "$c" = ctags ]; then p=universal-ctags; fi
+        apt-cache show "$p" >/dev/null 2>&1 || need_update=1
+      done
+      if [ "$need_update" = 1 ]; then run $SUDO apt-get update; fi
+      pkgs=""
+      for c in $missing; do
+        if [ "$c" = ctags ]; then
+          if apt-cache show universal-ctags >/dev/null 2>&1; then pkgs="$pkgs universal-ctags"; else pkgs="$pkgs ctags"; fi
+        else
+          pkgs="$pkgs $c"
+        fi
+      done
+      run $SUDO apt-get install -y $pkgs
+      ;;
+    *)
+      echo "지원하지 않는 OS($OS): 직접 설치하세요:$missing" >&2
+      return 1
+      ;;
+  esac
+}
+install_missing || echo "자동 설치를 하지 못했습니다(위 메시지). 필수 명령이 없으면 아래에서 중단합니다." >&2
 
 for bin in vim git curl awk; do
-  command -v "$bin" >/dev/null 2>&1 || { echo "필요한 명령이 없습니다: $bin" >&2; exit 1; }
+  if ! have "$bin"; then
+    if [ "$DRYRUN" = 1 ]; then echo "[dry-run] 필요한 명령이 없습니다: $bin (실제 실행 시 설치될 예정)"; continue; fi
+    echo "필요한 명령이 없습니다: $bin" >&2; exit 1
+  fi
 done
 [ -f "$SRC_VIMRC" ] || { echo "원본 .vimrc 가 없습니다: $SRC_VIMRC" >&2; exit 1; }
 
@@ -52,6 +160,13 @@ trap 'rm -f "$gen"' EXIT
     END { if (starts != 1 || state != 2) exit 3 }
   ' "$SRC_VIMRC"
 } >"$gen" || { echo "원본 .vimrc 에서 Vundle 부분을 찾지 못했습니다. .vimrc 구조가 바뀌었는지 확인하세요." >&2; exit 1; }
+
+# 레포 .vimrc 는 tar.gz 방식의 solarized8 경로(~/.vim/pack/themes/opt/solarized8)가 있을 때만 colorscheme 을 적용한다.
+# vim-plug 는 같은 플러그인을 ~/.vim/plugged/vim-solarized8 에 받으므로, 생성하는 ~/.vimrc 에서 경로를 바꾼다.
+sed 's#~/\.vim/pack/themes/opt/solarized8#~/.vim/plugged/vim-solarized8#g' "$gen" >"$gen.sub" && mv "$gen.sub" "$gen"
+if grep -n "pack/themes/opt" "$gen"; then
+  echo "경고: 생성한 vimrc 에 tar.gz 방식 경로(pack/themes/opt)가 남아 있습니다(위 줄). colorscheme 이 적용되지 않을 수 있습니다." >&2
+fi
 
 if grep -nE "vundle#rc|^[[:space:]]*Bundle " "$gen"; then
   echo "생성한 vimrc 에 Vundle 설정이 남아 있습니다(위 줄). 중단합니다." >&2; exit 1
@@ -88,6 +203,18 @@ echo "설치: ~/.vim/plug-bundles.vim"
   cp -p "$HERE/dotvim/$f" "$dst"
 done
 echo "설치: ~/.vim/ 에 dotvim/ 파일 복사"
+
+# dotvim/ 의 :help 태그 생성 (NERDTree, taglist 등)
+vim -N -u NONE -i NONE -es +'helptags ~/.vim/doc' +qa </dev/null >/dev/null 2>&1 || true
+
+# .vimrc 가 ~/.gopls.vim, ~/.gotagscope.vim 이 있으면 source 한다 (Go/coc 단축키, 태그·cscope 자동 로드)
+for f in .gopls.vim .gotagscope.vim; do
+  if [ -f "$REPO/$f" ]; then
+    if [ -e "$HOME/$f" ] && ! cmp -s "$REPO/$f" "$HOME/$f"; then backup "$HOME/$f"; fi
+    cp -p "$REPO/$f" "$HOME/$f"
+    echo "설치: ~/$f"
+  fi
+done
 
 if [ -n "${VIM_DEV:-}" ]; then
   local_file="$HOME/.vimrc.bundles.local"
