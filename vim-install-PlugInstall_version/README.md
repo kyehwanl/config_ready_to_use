@@ -2,6 +2,20 @@
 
 기존 방식(`_.vim_*.tar.gz`를 풀어 `~/.vim`을 덮어쓰고 Vundle 사용)과 별개로 쓰는 새 방식이다. 기존 방식과 레포의 `.vimrc`는 바꾸지 않는다. 작업 이력과 맥락(다른 세션용)은 맨 아래 "작업 이력과 맥락"에 있다.
 
+```
+-----------------------------------------------------------------------
+실행 순서 (Ubuntu 컨테이너/서버 기준, 자세한 내용은 아래)
+ 1. apt-get update && apt-get install -y git
+ 2. git clone https://github.com/kyehwanl/config_ready_to_use.git
+ 3. bash config_ready_to_use/vim-install-PlugInstall_version/install-vim-env.sh --dry-run   (선택: 바뀔 내용만 확인)
+ 4. bash config_ready_to_use/vim-install-PlugInstall_version/install-vim-env.sh             (vim + 플러그인, 끝나면 새 bash로 전환)
+ 5. bash config_ready_to_use/vim-install-PlugInstall_version/install-go.sh                  (개발용: Go 설치 + node + Go 도구 15개 + coc, 끝나면 새 bash로 전환)
+ 6. vim 을 열어 :PlugStatus 로 확인. 프로젝트 폴더에서 git init (없으면) 후 make_gotags.sh
+ * macOS: 1~2는 brew/Xcode CLT가 대신하고, Go는 brew install go 후 4를 다시 실행. 셸 파일은 INSTALL_SHELL=1 일 때만 설치.
+ * 4, 5는 여러 번 실행해도 된다. 기존 파일은 ~/.vim-plug-install-backup/ 에 백업된다.
+-----------------------------------------------------------------------
+```
+
 ## 왜 바꾸나
 - tar.gz는 플러그인을 `.git` 없이 담아서, 풀고 나면 Vundle이 업데이트하지 못한다(`!` 오류). 지우고 다시 받는 일이 생긴다.
 - 이 방식은 플러그인 목록만 관리한다. 플러그인은 설치할 때 git으로 받으므로 업데이트(`:PlugUpdate`)가 된다.
