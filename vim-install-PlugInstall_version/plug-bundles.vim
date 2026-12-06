@@ -1,6 +1,6 @@
 " =====================================================================
 " ~/.vim/plug-bundles.vim : vim-plug 플러그인 목록
-" install-vim-plug.sh 가 ~/.vim/ 에 복사하고, ~/.vimrc 의 Vundle 부분 대신 source 된다.
+" install-vim-env.sh 가 ~/.vim/ 에 복사하고, ~/.vimrc 의 Vundle 부분 대신 source 된다.
 "
 " - vim-plug(~/.vim/autoload/plug.vim)가 없으면 curl 로 자동으로 받는다.
 " - 빠진 플러그인이 있으면 vim 을 열 때 자동으로 설치한다.
@@ -54,6 +54,14 @@ if g:vim_dev
     " (nvm 으로 설치한 node 는 vifm 등에서 PATH 에 없을 수 있어 폴더도 확인)
     if executable('node') || isdirectory(expand('~/.nvm/versions/node'))
         Plug 'neoclide/coc.nvim', {'branch': 'release'}
+        " 이 맥북에서 :CocInstall 로 설치해 둔 확장. vim 을 열면 없는 것만 자동 설치한다(npm 필요).
+        " coc-clangd 는 clangd 바이너리가 따로 필요하다(없으면 C/C++ 파일을 열 때 coc 가 설치를 묻는다).
+        let g:coc_global_extensions = ['coc-go', 'coc-json', 'coc-clangd']
+    elseif executable('go')
+        augroup plug_bundles_node_hint
+            autocmd!
+            autocmd VimEnter * echohl WarningMsg | echom 'plug-bundles.vim: go 는 있지만 node 가 없어 coc.nvim 을 건너뜁니다. install-vim-env.sh 를 다시 실행하면 node 를 설치합니다.' | echohl None
+        augroup END
     endif
 endif
 
