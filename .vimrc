@@ -1202,17 +1202,29 @@ augroup coc_smart_mappings
     autocmd!
     " Go, C, C++ 파일 공통 기초 네비게이션
     autocmd FileType go,c,cpp nnoremap <buffer> <leader>l :call CocJumpWithTagStack()<CR>
+    " IdeaVim(GoLand)에서는 .ideavimrc의 ,h (:pop)를 쓰도록 제외
+    if !has('ide')
     autocmd FileType go,c,cpp nnoremap <buffer> <leader>h <C-T>
+    endif
 
     " 설명 팝업
+    " IdeaVim(GoLand)에서는 coc/GoDoc이 없으므로 제외
+    if !has('ide')
     autocmd FileType go,c,cpp nnoremap <buffer> <leader>d :call ShowDocumentation()<CR>
+    endif
+    " IdeaVim(GoLand)에서는 .ideavimrc의 map K <Action>(QuickJavaDoc)를 쓰도록 제외
+    if !has('ide')
     autocmd FileType go,c,cpp nnoremap <buffer> K :call ShowDocumentation()<CR>
+    endif
 
     " [coctree] Go 파일 전용: Goland style (Navigate-Call Hierarchy) 정밀 호출 구조 추적 트랙
     " ,c : Calling (나를 호출하는 상위 함수 트리 빌드)
+    " IdeaVim(GoLand)에는 coc.nvim이 없으므로 제외 (,c는 .ideavimrc의 CallHierarchy 사용)
+    if !has('ide')
     autocmd FileType go nnoremap <buffer> <leader>c :call CocActionAsync('showIncomingCalls')<CR>
     " ,o : Called (내가 호출하는 하위 함수 트리 빌드)
     autocmd FileType go nnoremap <buffer> <leader>o :call CocActionAsync('showOutgoingCalls')<CR>
+    endif
 augroup END
 
 
