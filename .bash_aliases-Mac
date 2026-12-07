@@ -3,7 +3,11 @@ alias h='history'
 alias j="jobs -l"
 alias l="ls -l "
 alias ll="ls -htrl"
-alias ls="ls -F --color=auto"
+if command -v gls >/dev/null 2>&1; then
+  alias ls="gls -F --color=auto"     # GNU ls: LS_COLORS 적용 (macOS + coreutils)
+else
+  alias ls="ls -F --color=auto"
+fi
 alias vi='vim'
 alias lll='less'
 alias egrep='egrep --color=auto'
