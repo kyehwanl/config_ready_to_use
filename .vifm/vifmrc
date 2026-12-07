@@ -477,6 +477,7 @@ endif
 " mouse function, a:all, n:normal, v=visual (version v0.13 or later)
 set mouse=a
 
-" Goland mapping to 'g'
-nnoremap g :!open -a GoLand %f &<CR>
+" Goland mapping to 'g' -- disabled: a bare 'g' mapping swallows the first 'g',
+" so 'gg' (go to the top of the file list) did not work in vifm.
+"nnoremap g :!open -a GoLand %f &<CR>
 
