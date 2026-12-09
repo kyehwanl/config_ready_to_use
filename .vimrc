@@ -578,7 +578,11 @@ command! SmallerFont call SmallerFont()
     Bundle 'easymotion/vim-easymotion'  
     Bundle 'tpope/vim-fugitive'
     Bundle 'ctrlpvim/ctrlp.vim' 
-    Bundle 'vim-airline/vim-airline' 
+    Bundle 'vim-airline/vim-airline'
+    " git만 있으면 되므로 개발 기기가 아니어도 항상 로드
+    Bundle 'airblade/vim-gitgutter'
+    " ctags만 있으면 되므로 개발 기기가 아니어도 항상 로드 (airline 의 tagbar 연동용)
+    Bundle 'preservim/tagbar'
     "Bundle 'nathanaelkane/vim-indent-guides' and then BundleInstall --> not my favor
 
     " 개발용 플러그인: 개발 기기(go 또는 node가 있는 기기)에서만 로드
@@ -588,13 +592,11 @@ command! SmallerFont call SmallerFont()
                     \ || executable('node') || isdirectory(expand('~/.nvm/versions/node'))
     endif
     if g:vim_dev
-        Bundle 'airblade/vim-gitgutter'
         Bundle 'klen/python-mode'
         Bundle 'python.vim'
         Bundle 'python_match.vim'
         Bundle 'pythoncomplete'
         Bundle 'fatih/vim-go'
-        Bundle 'preservim/tagbar'
         " coc.nvim (release 브랜치): node가 있는 기기에서만 로드
         " (nvm으로 설치한 node는 vifm 등에서 PATH에 없을 수 있어 폴더도 확인)
         if executable('node') || isdirectory(expand('~/.nvm/versions/node'))
@@ -1431,8 +1433,6 @@ augroup END
 " 검색 중 현재 커서가 있는 단어(IncSearch)도 search fg: orange, bg: blue
 hi IncSearch ctermfg=166 ctermbg=blue guifg=#cb4b16 guibg=NONE
 
-" 노멀 모드에서 ,tg를 누르면 왼쪽 Git 변경점 마커가 켜지고 꺼짐
-nnoremap <silent> <leader>tg :GitGutterSignsToggle<CR>
 
 
 
@@ -1471,6 +1471,35 @@ endif
 
 " 5. Toggle mouse screoll mapping with 'm'
 nnoremap <silent> <leader>m :let &mouse = (&mouse ==# '' ? 'n' : '')<CR>:set mouse?<CR>
+set mouse=n                 " Automatically enable mouse usage
 
 
 
+" =========================================================
+" gitgutter 
+" =========================================================
+"
+" 노멀 모드에서 ,tg를 누르면 왼쪽 Git 변경점 마커가 켜지고 꺼짐
+nnoremap <silent> <leader>tg :GitGutterSignsToggle<CR>
+
+" GitGutter 비교 기준(base) 바꾸기: <leader>gg + i/h/m/n/b
+"  - g:gitgutter_diff_base 는 전역 변수라 열려 있는 모든 버퍼에 적용된다.
+"  - 일부러 vimrc에 기본값(let g:gitgutter_diff_base = ...)을 넣지 않았다.
+"    vim을 종료하면 값이 사라지고, 다시 열면 기본값인 index 기준으로 돌아온다.
+"  - :GitGutterAll 은 열린 모든 버퍼의 표시를 새 기준으로 다시 계산한다.
+"  - 'origin/*' 기준은 git fetch 를 해야 최신이 된다.
+"  - index 외의 기준에서는 <leader>hs (hunk stage)가 기대대로 동작하지 않을 수 있다.
+" ggi : index 기준 (기본값. git add 하면 표시가 사라짐)
+nnoremap <leader>ggi :let g:gitgutter_diff_base = ''<CR>:GitGutterAll<CR>
+" ggh : HEAD 기준 (마지막 커밋 기준. GoLand와 같음. 커밋해야 표시가 사라짐)
+nnoremap <leader>ggh :let g:gitgutter_diff_base = 'HEAD'<CR>:GitGutterAll<CR>
+" ggm : origin/master 기준 (main이 앞서 나갔으면 남이 한 변경이 - 로 섞여 보임)
+nnoremap <leader>ggm :let g:gitgutter_diff_base = 'origin/master'<CR>:GitGutterAll<CR>
+" ggn : origin/main 기준 (ggm 과 같은 주의점)
+nnoremap <leader>ggn :let g:gitgutter_diff_base = 'origin/main'<CR>:GitGutterAll<CR>
+" ggb : origin/main 과 HEAD 의 merge-base 기준 (이 브랜치에서 내가 한 작업 전체, PR diff 와 비슷)
+"       origin/master 를 쓰는 레포면 아래 origin/main 을 origin/master 로 바꿀 것
+nnoremap <leader>ggb :let g:gitgutter_diff_base = trim(system('git merge-base origin/main HEAD'))<CR>:GitGutterAll<CR>
+" ggs : 현재 base 보기 (비어 있으면 index 기준)
+"       같은 내용을 직접 보려면  :echo g:gitgutter_diff_base
+nnoremap <leader>ggs :echo 'gitgutter_diff_base = [' . get(g:, 'gitgutter_diff_base', '') . ']  (빈 값 = index 기준)'<CR>
