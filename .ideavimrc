@@ -103,10 +103,9 @@ nnoremap <silent> gd *NNzz
 " gD: 현재 단어 하이라이트 + 현재 파일의 '가장 처음(맨 위)' 등장 위치로 점프 + 화면 중앙(zz)
 nnoremap <silent> gD *ggnzz
 
-
-
-
-
+" GoLand 에서는 Maximize Editor와 Normalize Splits가 하나의 토글. Maximize: 50:50 으로 토글
+" (Window-Editor Tabs-Maximize Editor or Normalize Splits)
+nmap <leader>= <Action>(MaximizeEditorInSplit)
 
 
 
