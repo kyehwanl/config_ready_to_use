@@ -1,14 +1,47 @@
-export PATH="/opt/homebrew/bin:$PATH"
+export LANG=en_US.UTF-8
+export LC_ALL=en_US.UTF-8
+unset LC_COLLATE
+
+# Homebrew: brew shellenv 의 PATH 줄은 무조건 앞에 붙여서, /etc/paths.d/homebrew 나 tmux 새 창(로그인 셸)과 겹쳐 중복이 쌓인다.
+# 그래서 PATH 줄만 빼고 eval 해서 나머지 변수(HOMEBREW_*, MANPATH, INFOPATH)를 설정하고,
+# /opt/homebrew/{bin,sbin} 은 이미 있던 자리에서 빼고 맨 앞에 다시 둔다(brew 명령이 /usr/bin 보다 먼저 잡히게, 중복 없이).
+# .bashrc 보다 먼저 해서 .bashrc 안에서도 brew 로 설치한 명령을 쓸 수 있게 한다.
+if [ -x /opt/homebrew/bin/brew ]; then
+  eval "$(/opt/homebrew/bin/brew shellenv | grep -v '^export PATH=')"
+  _p=":$PATH:"
+  for _d in /opt/homebrew/sbin /opt/homebrew/bin; do
+    while case "$_p" in *":$_d:"*) true ;; *) false ;; esac; do _p="${_p/":$_d:"/:}"; done
+    _p=":$_d$_p"
+  done
+  _p="${_p#:}"; export PATH="${_p%:}"
+  unset _p _d
+fi
+
+# Load interactive bash settings
+# (~/.local/bin 은 .bashrc 가 중복 없이 넣고, ~/.local/bin/env 도 .bashrc 가 있을 때만 읽는다)
 if [ -f ~/.bashrc ]; then
-    source ~/.bashrc
+  source ~/.bashrc
 fi
 
 alias ll='ls -htrl'
 
+# 폴더가 있고 PATH 에 아직 없을 때만 추가 (로그인 셸이 여러 번 떠도 중복이 쌓이지 않게)
+_d=/usr/local/go/bin
+[ -d "$_d" ] && case ":$PATH:" in *":$_d:"*) ;; *) PATH="$PATH:$_d" ;; esac
+_d=/opt/homebrew/opt/python@3.14/libexec/bin
+[ -d "$_d" ] && case ":$PATH:" in *":$_d:"*) ;; *) PATH="$_d:$PATH" ;; esac
+unset _d
+export PATH
 
-eval "$(/opt/homebrew/bin/brew shellenv)"
-export PATH=$PATH:/usr/local/go/bin
-
-export PATH="/opt/homebrew/opt/python@3.14/libexec/bin:$PATH"
-
-. "$HOME/.local/bin/env"
+function psgrep ()
+{
+ps aux | grep "$1" | grep -v 'grep'
+}
+function psterm ()
+{
+[ ${#} -eq 0 ] && echo "usage: $FUNCNAME STRING" && return 0
+local pid
+pid=$(ps ax | grep "$1" | grep -v grep | awk '{ print $1 }')
+echo -e "terminating '$1' / process(es):\n$pid"
+kill -SIGTERM $pid
+}
