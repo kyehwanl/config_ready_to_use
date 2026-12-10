@@ -140,8 +140,10 @@ command ln !ln -s %d/%f %D
 map w :view<cr>
 set wildmenu
 command du !!du -sh %f
+" du command For Linux"
 command dU !!du -h --max-depth=1 --apparent-size | sort -rh
-"command dU !!du -h -d 1 | sort -rh  " for MacOS
+" du command For Mac"
+"command dU !!du -h -d 1 | sort -rh
 command Q :execute '!echo %d > ~/.vifm/lastdir' | quit
 command Diff vim -d %f %F
 ""command make  !!make -f %c
