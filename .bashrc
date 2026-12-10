@@ -12,6 +12,10 @@ function setenv () {
   export $1="$2"
 }
 
+# PATH 에 이미 있는 폴더는 다시 넣지 않는다 (tmux 등에서 .bashrc 가 여러 번 읽혀도 중복이 쌓이지 않게)
+path_append()  { case ":$PATH:" in *":$1:"*) ;; *) export PATH="${PATH:+$PATH:}$1" ;; esac; }
+path_prepend() { case ":$PATH:" in *":$1:"*) ;; *) export PATH="$1${PATH:+:$PATH}" ;; esac; }
+
 
 #setenv DISPLAY :0.0
 #setenv LD_LIBRARY_PATH=/usr/local/lib
@@ -140,7 +144,9 @@ docker-ip() {
 }
 
 # Created by `userpath` on 2021-10-25 04:45:30
-export PATH="$PATH:/usr/local/bin:/usr/bin:$HOME/.local/bin"
+path_append /usr/local/bin
+path_append /usr/bin
+path_append "$HOME/.local/bin"
 
 ##########################################################
 # --- Kubernetes Setting ----
@@ -198,7 +204,7 @@ fi
 command -v kubecolor >/dev/null 2>&1 && alias kubectl="kubecolor"
 
 
-export PATH="$HOME/.docker/bin:$PATH"
+path_prepend "$HOME/.docker/bin"
 ###########################################################
 #  node, nvm 
 # 
