@@ -1501,9 +1501,27 @@ nnoremap <leader>ggh :let g:gitgutter_diff_base = 'HEAD'<CR>:GitGutterAll<CR>
 nnoremap <leader>ggm :let g:gitgutter_diff_base = 'origin/master'<CR>:GitGutterAll<CR>
 " ggn : origin/main 기준 (ggm 과 같은 주의점)
 nnoremap <leader>ggn :let g:gitgutter_diff_base = 'origin/main'<CR>:GitGutterAll<CR>
-" ggb : origin/main 과 HEAD 의 merge-base 기준 (이 브랜치에서 내가 한 작업 전체, PR diff 와 비슷)
-"       origin/master 를 쓰는 레포면 아래 origin/main 을 origin/master 로 바꿀 것
-nnoremap <leader>ggb :let g:gitgutter_diff_base = trim(system('git merge-base origin/main HEAD'))<CR>:GitGutterAll<CR>
+" ggb : 원격 기본 브랜치와 HEAD 의 merge-base 기준 (이 브랜치에서 내가 한 작업 전체, PR diff 와 비슷)
+"       origin/HEAD 가 가리키는 브랜치를 먼저 쓰고, 없으면 origin/main → origin/master 순으로 찾는다.
+"       못 찾으면(fetch 전, 원격 없음 등) 기준을 바꾸지 않고 경고만 한다. git 은 현재 파일이 있는 폴더에서 실행한다.
+function! s:GitGutterMergeBase() abort
+  let l:git = 'git -C ' . shellescape(expand('%:p:h')) . ' '
+  let l:head = trim(system(l:git . 'rev-parse --abbrev-ref origin/HEAD 2>/dev/null'))
+  for l:ref in [l:head, 'origin/main', 'origin/master']
+    if empty(l:ref) || l:ref ==# 'origin/HEAD' | continue | endif
+    let l:base = trim(system(l:git . 'merge-base ' . shellescape(l:ref) . ' HEAD 2>/dev/null'))
+    if !v:shell_error && l:base =~# '^\x\{40,}$'
+      let g:gitgutter_diff_base = l:base
+      GitGutterAll
+      echo 'gitgutter_diff_base = merge-base(' . l:ref . ', HEAD) = ' . l:base[:7]
+      return
+    endif
+  endfor
+  echohl WarningMsg
+  echo 'ggb: origin/main 또는 origin/master 와의 merge-base 를 찾지 못했습니다(git fetch 확인). 기준을 바꾸지 않습니다.'
+  echohl None
+endfunction
+nnoremap <leader>ggb :call <SID>GitGutterMergeBase()<CR>
 " ggs : 현재 base 보기 (비어 있으면 index 기준)
 "       같은 내용을 직접 보려면  :echo g:gitgutter_diff_base
 nnoremap <leader>ggs :echo 'gitgutter_diff_base = [' . get(g:, 'gitgutter_diff_base', '') . ']  (빈 값 = index 기준)'<CR>
