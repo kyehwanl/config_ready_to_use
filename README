@@ -1,6 +1,27 @@
 Following are the configs and basic application for the development environment
 
 
+Linux / macOS 파일 구분
+=======================
+이 레포에는 Linux용과 macOS용 설정이 같이 있다. dot 파일은 홈 디렉토리(~/)에 들어가는 것을 가정한다.
+
+* 접미사 없음: Linux용, 또는 두 OS 공용(파일 안에서 OS를 판별해 분기)
+* -Mac 접미사: macOS 전용. 맥에서는 접미사를 떼고 홈에 복사한다.
+    예) cp .bash_profile-Mac ~/.bash_profile
+
+  | Linux (또는 공용)      | macOS 전용                  |
+  |------------------------|-----------------------------|
+  | .bash_profile          | .bash_profile-Mac           |
+  | .bash_aliases          | .bash_aliases-Mac           |
+  | install_go-latest.sh   | install_go-latest-Mac.sh    |
+  | (README 의 Linux 절차) | README-for-MacOS (문서)     |
+
+* 두 OS 공용(파일 안에서 분기): .bashrc, .vimrc, .go, .gitconfig, .tmux.conf 등
+* Linux 전용(접미사 없음): install-config-ready.sh(yum/apt, sudo), install_go-1.23.1.sh,
+  vagrant*, k8s-lxc-profile-config, docker*/istio* 폴더
+* 새 파일을 추가할 때도 같은 규칙을 따른다. 맥 전용이면 -Mac 을 붙이고 위 표에 추가한다.
+
+
 Contents
 ========
 Vim

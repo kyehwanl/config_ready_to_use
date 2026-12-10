@@ -2,6 +2,15 @@
 
 개인 환경 설정과 설치 스크립트 모음 레포다(vim/tmux 설정, Go/ble.sh 설치 스크립트, docker/k8s/vagrant 등). 개인 레포이며 GitHub 계정은 `kyehwanl`(HTTPS, remote URL에 `kyehwanl@`)이다.
 
+## Linux / macOS 파일 구분
+
+- 이 레포에는 Linux용과 macOS용 설정이 같이 있다. dot 파일(`.bashrc` 등)은 홈 디렉토리(`~/`)에 들어가는 것을 가정한다.
+- **접미사 없음**은 Linux용이거나 두 OS 공용(파일 안에서 OS를 판별해 분기)이다. **`-Mac` 접미사**는 macOS 전용이며, 맥에서는 접미사를 떼고 홈에 복사한다(예: `.bash_profile-Mac` → `~/.bash_profile`).
+- 현재 짝: `.bash_profile` / `.bash_profile-Mac`, `.bash_aliases` / `.bash_aliases-Mac`, `install_go-latest.sh` / `install_go-latest-Mac.sh`. 맥 설치 문서는 `README-for-MacOS`. 전체 표는 `README` 맨 위 "Linux / macOS 파일 구분".
+- 공용 파일(`.bashrc`, `.vimrc` 등)은 파일을 나누지 말고 안에서 분기한다(`command -v`, `has("mac")`, vifm은 `executable()`). 한쪽 OS에서만 되는 내용을 넣을 때는 다른 OS에서 깨지지 않는지 확인한다.
+- 새 맥 전용 파일은 `-Mac`을 붙이고 `README`의 표도 갱신한다.
+- 맥에서 홈의 dot 파일을 레포 파일로 바꿀 때는 `-Mac` 파일이 있으면 그것을 쓴다. 바꾸기 전에 홈 파일을 백업하고 diff를 보여 준다(홈 파일에는 사용자가 직접 넣은 줄이 있을 수 있다).
+
 ## 확인 규칙 (auto mode여도 적용)
 
 - 이 레포의 파일을 **생성/수정/삭제**하기 전에는 항상 사용자에게 확인한다. 대상 파일 경로와 변경 내용(초안 또는 diff)을 먼저 보여 주고 승인받은 뒤 쓴다.
