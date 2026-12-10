@@ -40,6 +40,10 @@ Plug 'tpope/vim-fugitive'
 Plug 'ctrlpvim/ctrlp.vim'
 Plug 'vim-airline/vim-airline'
 Plug 'lifepillar/vim-solarized8'
+" git만 있으면 되므로 개발 기기가 아니어도 항상 로드
+Plug 'airblade/vim-gitgutter'
+" ctags만 있으면 되므로 개발 기기가 아니어도 항상 로드 (airline 의 tagbar 연동용)
+Plug 'preservim/tagbar'
 
 " ---- 개발용 (개발 기기에서만) ----
 if g:vim_dev
@@ -50,13 +54,11 @@ if g:vim_dev
             let $PATH .= ':' . s:d
         endif
     endfor
-    Plug 'airblade/vim-gitgutter'
     Plug 'klen/python-mode', {'for': 'python'}
     Plug 'vim-scripts/python.vim', {'for': 'python'}
     Plug 'vim-scripts/python_match.vim', {'for': 'python'}
     Plug 'vim-scripts/pythoncomplete', {'for': 'python'}
     Plug 'fatih/vim-go', {'for': 'go'}
-    Plug 'preservim/tagbar', {'on': ['TagbarToggle', 'TagbarOpen']}
     " coc.nvim: node 가 있는 기기에서만
     " (nvm 으로 설치한 node 는 vifm 등에서 PATH 에 없을 수 있어 폴더도 확인)
     if executable('node') || isdirectory(expand('~/.nvm/versions/node'))

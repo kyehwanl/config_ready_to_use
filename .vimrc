@@ -1010,7 +1010,9 @@ command! SmallerFont call SmallerFont()
     else
       set background=light
     endif
+	" pack 방식(맥북) 또는 vim-plug 방식(~/.vim/plugged) 설치 모두 인식
 	if filereadable(expand("~/.vim/pack/themes/opt/solarized8/colors/solarized8_high.vim"))
+	      \ || filereadable(expand("~/.vim/plugged/vim-solarized8/colors/solarized8_high.vim"))
 	  colorscheme solarized8_high
 	else 
       colorscheme solarized
@@ -1032,7 +1034,9 @@ command! SmallerFont call SmallerFont()
 
 " Solarized8 {
 " https://github.com/lifepillar/vim-solarized8
+  " pack 방식(맥북) 또는 vim-plug 방식(~/.vim/plugged) 설치 모두 인식
   if filereadable(expand("~/.vim/pack/themes/opt/solarized8/colors/solarized8.vim"))
+        \ || filereadable(expand("~/.vim/plugged/vim-solarized8/colors/solarized8.vim"))
     colorscheme solarized8
     set background=dark
     "colorscheme solarized8_high
