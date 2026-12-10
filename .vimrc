@@ -1384,6 +1384,9 @@ nnoremap <silent> ,v :call SmartJumpDefinition('vsplit')<CR>
 " ================================================
 " CoC.nvim Node.js 경로 자동 탐색 (vifm/nvm 호환)
 " ================================================
+" coc.nvim 을 로드하는 기기(개발 기기 + node)에서만 node 경로를 찾는다 (비개발 기기에서 불필요한 셸 실행 방지)
+" (조건은 위 Bundle 'neoclide/coc.nvim' 의 조건과 같게 유지)
+if get(g:, 'vim_dev', 0) && (executable('node') || isdirectory(expand('~/.nvm/versions/node')))
 " 1. 먼저 시스템 환경변수에 node가 있는지 확인
 if executable('node')
     let g:coc_node_path = exepath('node')
@@ -1398,6 +1401,7 @@ else
         " 3. 만약 위 로직도 실패하면, 가장 안정적인 버전을 수동으로 지정 (최후의 보루)
         let g:coc_node_path = expand('~/.nvm/versions/node/v22.22.2/bin/node')
     endif
+endif
 endif
 
 

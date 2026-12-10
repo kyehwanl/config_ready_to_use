@@ -27,12 +27,20 @@ ps aux | grep "$1" | grep -v 'grep'
 }
 function psterm ()
 {
-[ ${#} -eq 0 ] && echo "usage: $FUNCNAME STRING" && return 0
-local pid
-pid=$(ps ax | grep "$1" | grep -v grep | awk '{ print $1 }')
-echo -e "terminating '$1' / process(es):\n$pid"
-kill -SIGTERM $pid
+  [ $# -eq 0 ] && { echo "usage: $FUNCNAME STRING"; return 1; }
+  local p pids= ans
+  # pgrep -f: 명령줄 전체에서 찾고 pgrep 자신은 잡지 않음. 현재 셸($$)은 제외
+  for p in $(pgrep -f -- "$1"); do
+    [ "$p" = "$$" ] || pids="$pids,$p"
+  done
+  # 이미 끝난 프로세스(명령 치환용 서브셸 등)는 빼고, ps 에 실제로 나오는 것만 대상으로 한다
+  [ -n "$pids" ] && pids=$(ps -o pid= -p "${pids#,}" | tr -d ' ')
+  if [ -z "$pids" ]; then echo "no process matches '$1'"; return 1; fi
+  echo "processes matching '$1':"
+  ps -o pid=,user=,command= -p "$(echo $pids | tr ' ' ',')"
+  read -r -p "send SIGTERM to these? [y/N] " ans
+  case "$ans" in
+    y|Y|yes) kill -TERM $pids ;;
+    *) echo "cancelled" ;;
+  esac
 }
-
-# Created by `userpath` on 2021-10-25 04:45:30
-export PATH="$PATH:/users/kyehwanl/.local/bin"
