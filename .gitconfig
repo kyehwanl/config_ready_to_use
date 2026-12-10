@@ -22,4 +22,4 @@
 	br = branch
     dw = diff -w -b
 [core]
-	excludesfile = /Users/kyehwan/.gitignore_global
+	excludesfile = ~/.gitignore_global
