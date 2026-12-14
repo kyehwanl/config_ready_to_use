@@ -1087,6 +1087,7 @@ if filereadable(s:gopls_file)
         autocmd FileType go nnoremap <buffer> <leader>r :GoReferrers<CR>
         autocmd FileType go nnoremap <buffer> <leader>n :GoRename<Space>
         autocmd FileType go nnoremap <buffer> <leader>d :GoDoc<CR>
+        " 주의: GoCallers는 호출자 목록(quickfix, :copen과 같은 창)만 열고 바로 이동하지 않음. 창에서 줄을 골라 Enter (<leader>c의 CocAction showIncomingCalls는 바로 이동)
         autocmd FileType go nnoremap <buffer> <leader>C :GoCallers<CR>
         
         " (3) 자동화 도구 단축키 (if err 자동생성, 인터페이스 구현)
