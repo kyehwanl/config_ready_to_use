@@ -1392,15 +1392,11 @@ if get(g:, 'vim_dev', 0) && (executable('node') || isdirectory(expand('~/.nvm/ve
 if executable('node')
     let g:coc_node_path = exepath('node')
 else
-    " 2. 환경변수에 없다면 (vifm 등에서 실행 시), nvm의 'default' 버전 경로를 추적
-    " 아래 경로는 nvm이 관리하는 '기본 버전'의 심볼릭 링크(Alias) 경로입니다.
-    let s:nvm_default_node = expand('~/.nvm/versions/node/') . system('nvm alias default | awk "{print $3}" | tr -d "\n"') . '/bin/node'
-    
-    if filereadable(s:nvm_default_node)
-        let g:coc_node_path = s:nvm_default_node
-    else
-        " 3. 만약 위 로직도 실패하면, 가장 안정적인 버전을 수동으로 지정 (최후의 보루)
-        let g:coc_node_path = expand('~/.nvm/versions/node/v22.22.2/bin/node')
+    " 2. 환경변수에 없다면 (vifm 등에서 실행 시), nvm이 설치한 버전 중 가장 높은 것을 사용
+    "    (nvm은 셸 함수라 Vim의 system()에서 쓸 수 없고, 버전을 하드코딩하면 node 업데이트 때 깨진다)
+    let s:nvm_nodes = sort(glob('~/.nvm/versions/node/v*/bin/node', 0, 1), 'V')
+    if !empty(s:nvm_nodes)
+        let g:coc_node_path = s:nvm_nodes[-1]
     endif
 endif
 endif
