@@ -140,10 +140,12 @@ command ln !ln -s %d/%f %D
 map w :view<cr>
 set wildmenu
 command du !!du -sh %f
-" du command For Linux"
-command dU !!du -h --max-depth=1 --apparent-size | sort -rh
-" du command For Mac"
-"command dU !!du -h -d 1 | sort -rh
+" dU: Mac(BSD du)은 -d, Linux(GNU du)는 --max-depth. sw_vers는 macOS에만 있다
+if executable('sw_vers')
+    command! dU !!du -h -d 1 | sort -rh
+else
+    command! dU !!du -h --max-depth=1 --apparent-size | sort -rh
+endif
 command Q :execute '!echo %d > ~/.vifm/lastdir' | quit
 command Diff vim -d %f %F
 ""command make  !!make -f %c
