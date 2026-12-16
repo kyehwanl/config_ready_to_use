@@ -55,3 +55,11 @@
 ## 다른 호스트에서 이어서 작업할 때
 
 - `vim-install-PlugInstall_version/HANDOFF.md`(경과 요약)와 같은 폴더 `README.md`의 "실행 순서", "작업 이력과 맥락"을 먼저 읽는다. HANDOFF.md는 개인·회사 정보를 뺀 스냅샷이며 날짜가 적혀 있다.
+
+### `~/note` 연결 (`/add-dir`)과 `settings.local.json` — 헷갈리지 않게
+
+- 이 레포 작업은 `~/note` 레포의 문서와 규칙(`~/note/CLAUDE.md`, `DEBUGGING_NOTE/`, 팁 문서)을 같이 읽고 고친다. 새 호스트에서는 `~/note`를 clone한 뒤 이 세션에서 **`/add-dir ~/note`를 한 번 실행**해야 한다. (`~/note`가 없으면 먼저 clone: `git clone https://kyehwanl@github.com/kyehwanl/note.git ~/note`)
+- `/add-dir`의 결과는 이 레포의 `.claude/settings.local.json`(`permissions.additionalDirectories`)에 저장된다. 이 파일에는 그 기기의 절대 경로(`/Users/...`)와 개인 허용 명령이 들어 있어서 호스트마다 다르다.
+- **`.claude/settings.local.json`을 git에 올리지 않는다.** 전역 `~/.gitignore_global`의 `**/.claude/settings.local.json` 줄이 일부러 막고 있으니, 그 줄을 지우거나 `git add -f`로 올리지 않는다. 호스트를 맞추는 방법은 파일 공유가 아니라 위의 `/add-dir` 한 줄이다. (결정 2026-12-16)
+- **Claude 리마인드:** 이 레포에서 세션을 시작하거나 pull한 뒤 `~/note`가 필요한 작업(규칙 확인, 팁·디버깅 기록)을 하려는데 `.claude/settings.local.json`에 `~/note`가 없거나(읽기만 해서 확인) `~/note` 접근이 막히면, 사용자에게 "`/add-dir ~/note`를 실행해 주세요"라고 알린다. 사용자가 원하지 않으면 다시 권하지 않는다. `settings.local.json`을 대신 고치지 않고, 사용자가 시키면 그때 고친다.
+- `~/note` 쪽에서 이 레포를 같이 열려면 반대로 note에서 `/add-dir ~/config_ready_to_use`를 실행한다(각 레포의 설정은 따로 저장된다).
